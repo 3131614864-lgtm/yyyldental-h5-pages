@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>医翼医疗课程数据可视化</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --primary: #ff9500;
+            --secondary: #00c864;
+            --danger: #ff5050;
+            --dark: #0f0f23;
+            --card-bg: rgba(255,255,255,0.03);
+            --border: rgba(255,255,255,0.08);
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: var(--dark);
+            min-height: 100vh;
+            padding: 20px;
+            color: #fff;
+            overflow-x: hidden;
+        }
+        
+        /* 动态背景 */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                radial-gradient(ellipse at 20% 20%, rgba(255,149,0,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 80%, rgba(0,200,100,0.06) 0%, transparent 50%),
+                linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #16213e 100%);
+            z-index: -1;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        /* Header */
+        header {
+            text-align: center;
+            padding: 40px 0;
+            position: relative;
+        }
+        
+        .logo-badge {
+            display: inline-block;
+            padding: 8px 20px;
+            background: linear-gradient(135deg, var(--primary), #ff6600);
+            border-radius: 30px;
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 20px;
+            animation: fadeInDown 0.6s ease-out;
+        }
+        
+        h1 {
+            font-size: clamp(24px, 5vw, 42px);
+            background: linear-gradient(135deg, #fff 0%, var(--primary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 12px;
+            animation: fadeInUp 0.8s ease-out;
+        }
+        
+        .subtitle {
+            color: #888;
+            font-size: 16px;
+            margin-bottom: 20px;
+            animation: fadeInUp 1s ease-out;
+        }
+        
+        .event-info {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            animation: fadeInUp 1.2s ease-out;
+        }
+        
+        .info-tag {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            font-size: 14px;
+        }
+        
+        .info-tag i {
+            color: var(--primary);
+        }
+        
+        /* Grid Layout */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 28px;
+            border: 1px solid var(--border);
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            animation: fadeInUp 0.6s ease-out backwards;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+        
+        .card h3 {
+            color: var(--primary);
+            font-size: 18px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .card h3 i {
+            font-size: 20px;
+        }
+        
+        /* Stats Grid */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+        }
+        
+        .stat-item {
+            text-align: center;
+            padding: 24px 16px;
+            background: linear-gradient(135deg, rgba(255,149,0,0.1), rgba(255,102,0,0.05));
+            border-radius: 16px;
+            border: 1px solid rgba(255,149,0,0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .stat-item:hover {
+            background: rgba(255,149,0,0.2);
+            transform: scale(1.02);
+        }
+        
+        .stat-value {
+            font-size: 42px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), #ffcc00);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .stat-label {
+            font-size: 13px;
+            color: #999;
+            margin-top: 8px;
+        }
+        
+        /* Speaker Cards */
+        .speaker-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        .speaker-item {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 16px;
+            background: rgba(255,255,255,0.02);
+            border-radius: 14px;
+            transition: all 0.3s ease;
+        }
+        
+        .speaker-item:hover {
+            background: rgba(255,255,255,0.06);
+        }
+        
+        .speaker-avatar {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary), #ff6600);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 22px;
+            flex-shrink: 0;
+            position: relative;
+        }
+        
+        .speaker-avatar::after {
+            content: '';
+            position: absolute;
+            inset: -3px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        .speaker-item:hover .speaker-avatar::after {
+            opacity: 1;
+        }
+        
+        .speaker-info h4 {
+            font-size: 16px;
+            margin-bottom: 6px;
+        }
+        
+        .speaker-info p {
+            font-size: 12px;
+            color: #888;
+            line-height: 1.5;
+        }
+        
+        .speaker-role {
+            margin-left: auto;
+            padding: 6px 14px;
+            background: rgba(255,149,0,0.15);
+            border-radius: 20px;
+            font-size: 12px;
+            color: var(--primary);
+            white-space: nowrap;
+        }
+        
+        /* Sessions */
+        .session-item {
+            padding: 20px;
+            background: rgba(255,255,255,0.02);
+            border-radius: 16px;
+            margin-bottom: 16px;
+            border-left: 3px solid var(--primary);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .session-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 3px;
+            height: 100%;
+            background: linear-gradient(to bottom, var(--primary), var(--secondary));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        .session-item:hover::before {
+            opacity: 1;
+        }
+        
+        .session-item:hover {
+            background: rgba(255,255,255,0.04);
+        }
+        
+        .session-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        
+        .session-number {
+            width: 28px;
+            height: 28px;
+            background: var(--primary);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+        }
+        
+        .session-time {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: #888;
+        }
+        
+        .session-title {
+            font-size: 15px;
+            font-weight: 500;
+            margin-bottom: 10px;
+            line-height: 1.5;
+        }
+        
+        .session-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            color: #888;
+        }
+        
+        .session-speaker {
+            color: var(--primary);
+        }
+        
+        .session-keypoint {
+            padding: 4px 10px;
+            background: rgba(0,200,100,0.15);
+            border-radius: 6px;
+            font-size: 12px;
+            color: var(--secondary);
+        }
+        
+        /* Pain Points */
+        .pain-point-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        .pain-point {
+            padding: 20px;
+            background: linear-gradient(135deg, rgba(255,80,80,0.1), rgba(255,80,80,0.03));
+            border-radius: 14px;
+            border: 1px solid rgba(255,80,80,0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .pain-point:hover {
+            background: rgba(255,80,80,0.15);
+        }
+        
+        .pain-point-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        
+        .pain-point-icon {
+            width: 40px;
+            height: 40px;
+            background: rgba(255,80,80,0.2);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+        
+        .pain-point h4 {
+            font-size: 16px;
+            color: var(--danger);
+        }
+        
+        .pain-point p {
+            font-size: 13px;
+            color: #aaa;
+            line-height: 1.6;
+        }
+        
+        /* Benefits */
+        .benefit-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+        
+        .benefit-item {
+            padding: 30px 24px;
+            background: linear-gradient(135deg, rgba(0,200,100,0.1), rgba(0,200,100,0.03));
+            border-radius: 16px;
+            border: 1px solid rgba(0,200,100,0.2);
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        
+        .benefit-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px rgba(0,200,100,0.2);
+        }
+        
+        .benefit-icon {
+            font-size: 42px;
+            margin-bottom: 16px;
+        }
+        
+        .benefit-title {
+            font-size: 22px;
+            font-weight: 600;
+            color: var(--secondary);
+            margin-bottom: 12px;
+        }
+        
+        .benefit-desc {
+            font-size: 14px;
+            color: #aaa;
+            line-height: 1.7;
+        }
+        
+        /* Charts Section */
+        .charts-section {
+            margin-bottom: 30px;
+        }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 24px;
+        }
+        
+        .chart-card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 24px;
+            border: 1px solid var(--border);
+        }
+        
+        .chart-card h3 {
+            color: #fff;
+            font-size: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 280px;
+        }
+        
+        /* Timeline */
+        .timeline {
+            position: relative;
+            padding-left: 30px;
+            margin: 20px 0;
+        }
+        
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 8px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: linear-gradient(to bottom, var(--primary), var(--secondary));
+        }
+        
+        .timeline-item {
+            position: relative;
+            padding-bottom: 30px;
+        }
+        
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -26px;
+            top: 4px;
+            width: 14px;
+            height: 14px;
+            background: var(--primary);
+            border-radius: 50%;
+            border: 3px solid var(--dark);
+        }
+        
+        .timeline-time {
+            font-size: 13px;
+            color: var(--primary);
+            margin-bottom: 8px;
+        }
+        
+        .timeline-title {
+            font-size: 15px;
+            margin-bottom: 6px;
+        }
+        
+        .timeline-desc {
+            font-size: 13px;
+            color: #888;
+        }
+        
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+            font-size: 14px;
+            border-top: 1px solid var(--border);
+            margin-top: 40px;
+        }
+        
+        footer p {
+            margin-bottom: 8px;
+        }
+        
+        .hotline {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 24px;
+            background: linear-gradient(135deg, var(--primary), #ff6600);
+            border-radius: 30px;
+            color: #fff;
+            font-weight: 500;
+            margin-top: 20px;
+            transition: transform 0.3s ease;
+        }
+        
+        .hotline:hover {
+            transform: scale(1.05);
+        }
+        
+        /* Animations */
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .card:nth-child(1) { animation-delay: 0.1s; }
+        .card:nth-child(2) { animation-delay: 0.2s; }
+        .card:nth-child(3) { animation-delay: 0.3s; }
+        .card:nth-child(4) { animation-delay: 0.4s; }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .stat-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .speaker-role {
+                display: none;
+            }
+            
+            .event-info {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo-badge">
+                <i class="fas fa-tooth"></i> 医翼医疗 YIYIDSO
+            </div>
+            <h1>暑期超30%增长双引擎</h1>
+            <p class="subtitle">儿牙早矫 + AI转介绍 · 口腔门诊精细化运营落地课</p>
+            
+            <div class="event-info">
+                <div class="info-tag">
+                    <i class="fas fa-calendar-alt"></i>
+                    2026年6月10日 9:00-12:00
+                </div>
+                <div class="info-tag">
+                    <i class="fas fa-map-marker-alt"></i>
+                    北京国家会议中心 311A
+                </div>
+                <div class="info-tag">
+                    <i class="fas fa-clock"></i>
+                    3小时实战课程
+                </div>
+            </div>
+        </header>
+        
+        <!-- 数据概览 -->
+        <div class="grid">
+            <div class="card">
+                <h3><i class="fas fa-building"></i> 公司实力</h3>
+                <div class="stat-grid">
+                    <div class="stat-item">
+                        <div class="stat-value">4年</div>
+                        <div class="stat-label">深耕行业</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">500+</div>
+                        <div class="stat-label">服务诊所</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">1000+</div>
+                        <div class="stat-label">培训覆盖</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">30%+</div>
+                        <div class="stat-label">目标增长</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3><i class="fas fa-chalkboard-teacher"></i> 课程安排</h3>
+                <div class="session-item">
+                    <div class="session-header">
+                        <span class="session-number">1</span>
+                        <span class="session-time"><i class="far fa-clock"></i> 9:00-10:30</span>
+                    </div>
+                    <div class="session-title">《如何通过构建儿童会员卡转诊到早矫治疗》</div>
+                    <div class="session-meta">
+                        <span class="session-speaker"><i class="fas fa-user"></i> 魏妮杭</span>
+                        <span class="session-keypoint">搭建患者升单路径</span>
+                    </div>
+                </div>
+                <div class="session-item">
+                    <div class="session-header">
+                        <span class="session-number">2</span>
+                        <span class="session-time"><i class="far fa-clock"></i> 10:30-12:00</span>
+                    </div>
+                    <div class="session-title">《AI赋能口碑裂变：让患者主动转介绍的3个关键动作》</div>
+                    <div class="session-meta">
+                        <span class="session-speaker"><i class="fas fa-user"></i> 孟祥云</span>
+                        <span class="session-keypoint">个性化转介绍激励</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 讲师团队 -->
+        <div class="grid">
+            <div class="card">
+                <h3><i class="fas fa-users"></i> 核心讲师</h3>
+                <div class="speaker-list">
+                    <div class="speaker-item">
+                        <div class="speaker-avatar">孟</div>
+                        <div class="speaker-info">
+                            <h4>孟祥云</h4>
+                            <p>医翼医疗创始人·CEO<br/>12年营销实践 / 6年高管经验</p>
+                        </div>
+                        <span class="speaker-role">主讲</span>
+                    </div>
+                    <div class="speaker-item">
+                        <div class="speaker-avatar">魏</div>
+                        <div class="speaker-info">
+                            <h4>魏妮杭</h4>
+                            <p>儿牙领衔辅导老师<br/>儿牙/早矫预防体系专家</p>
+                        </div>
+                        <span class="speaker-role">讲师</span>
+                    </div>
+                    <div class="speaker-item">
+                        <div class="speaker-avatar">周</div>
+                        <div class="speaker-info">
+                            <h4>周致羽</h4>
+                            <p>华南分公司合伙人<br/>广东省私医协会委员</p>
+                        </div>
+                        <span class="speaker-role">主持</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3><i class="fas fa-exclamation-triangle"></i> 门诊痛点</h3>
+                <div class="pain-point-list">
+                    <div class="pain-point">
+                        <div class="pain-point-header">
+                            <div class="pain-point-icon">❶</div>
+                            <h4>缺初诊</h4>
+                        </div>
+                        <p>儿牙患者流失率高，早矫转化无门路，缺乏系统性的获客留客体系</p>
+                    </div>
+                    <div class="pain-point">
+                        <div class="pain-point-header">
+                            <div class="pain-point-icon">❷</div>
+                            <h4>转介绍难</h4>
+                        </div>
+                        <p>口碑传播靠运气，患者从不主动推荐，缺乏有效的激励机制</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 核心收益 -->
+        <div class="card">
+            <h3><i class="fas fa-rocket"></i> 课程核心收益</h3>
+            <div class="benefit-grid">
+                <div class="benefit-item">
+                    <div class="benefit-icon">🔒</div>
+                    <div class="benefit-title">锁客</div>
+                    <div class="benefit-desc">儿童会员卡+早矫转化<br/>锁定家庭未来5年消费</div>
+                </div>
+                <div class="benefit-item">
+                    <div class="benefit-icon">💥</div>
+                    <div class="benefit-title">裂变</div>
+                    <div class="benefit-desc">AI驱动口碑3个关键动作<br/>让患者主动帮你拉新</div>
+                </div>
+                <div class="benefit-item">
+                    <div class="benefit-icon">📈</div>
+                    <div class="benefit-title">增长</div>
+                    <div class="benefit-desc">暑期超30%业绩增长<br/>可复制的利润模式</div>
+                </div>
+                <div class="benefit-item">
+                    <div class="benefit-icon">🎓</div>
+                    <div class="benefit-title">实战</div>
+                    <div class="benefit-desc">3小时干货满满<br/>带方案回家落地</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 图表区域 -->
+        <div class="charts-section">
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3><i class="fas fa-chart-pie"></i> 课程时间分配</h3>
+                    <div class="chart-container">
+                        <canvas id="timeChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3><i class="fas fa-chart-bar"></i> 课程覆盖人群</h3>
+                    <div class="chart-container">
+                        <canvas id="audienceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 时间线 -->
+        <div class="card">
+            <h3><i class="fas fa-stream"></i> 课程学习路径</h3>
+            <div class="timeline">
+                <div class="timeline-item">
+                    <div class="timeline-time">9:00 - 9:15</div>
+                    <div class="timeline-title">签到 & 开场</div>
+                    <div class="timeline-desc">领取资料，认识同行</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-time">9:15 - 10:30</div>
+                    <div class="timeline-title">第一课：儿童会员卡体系</div>
+                    <div class="timeline-desc">搭建从儿牙到早矫的患者升单路径</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-time">10:30 - 10:45</div>
+                    <div class="timeline-title">茶歇 & 交流</div>
+                    <div class="timeline-desc">互动答疑，资源对接</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-time">10:45 - 12:00</div>
+                    <div class="timeline-title">第二课：AI转介绍系统</div>
+                    <div class="timeline-desc">3个关键动作让患者主动推荐</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-time">12:00 之后</div>
+                    <div class="timeline-title">合影 & 结课</div>
+                    <div class="timeline-desc">领取证书，持续答疑</div>
+                </div>
+            </div>
+        </div>
+        
+        <footer>
+            <p>📍 地点：中国·北京 国家会议中心 311A会议室</p>
+            <p>📅 日期：2026年6月10日（周三）</p>
+            <a class="hotline">
+                <i class="fas fa-phone"></i> 热线：130-7297-3398
+            </a>
+            <p style="margin-top: 30px; opacity: 0.5;">
+                © 2026 医翼医疗 YIYIDSO | 运营陪跑，找医翼
+            </p>
+        </footer>
+    </div>
+    
+    <script>
+        // Chart.js 全局配置
+        Chart.defaults.color = '#888';
+        Chart.defaults.borderColor = 'rgba(255,255,255,0.1)';
+        Chart.defaults.font.family = "'Noto Sans SC', sans-serif";
+        
+        // 课程时间分配 - 环形图
+        const timeCtx = document.getElementById('timeChart').getContext('2d');
+        new Chart(timeCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['第一课: 儿童会员卡', '茶歇', '第二课: AI转介绍'],
+                datasets: [{
+                    data: [90, 15, 75],
+                    backgroundColor: ['#ff9500', '#333', '#00c864'],
+                    borderWidth: 0,
+                    hoverOffset: 10
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '65%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 20,
+                            usePointStyle: true,
+                            pointStyle: 'circle'
+                        }
+                    }
+                }
+            }
+        });
+        
+        // 目标人群 - 条形图
+        const audienceCtx = document.getElementById('audienceChart').getContext('2d');
+        new Chart(audienceCtx, {
+            type: 'bar',
+            data: {
+                labels: ['民营口腔诊所', '连锁门诊', '口腔医院', '从业医生'],
+                datasets: [{
+                    label: '覆盖人数',
+                    data: [400, 150, 50, 500],
+                    backgroundColor: [
+                        'rgba(255, 149, 0, 0.8)',
+                        'rgba(0, 200, 100, 0.8)',
+                        'rgba(100, 150, 255, 0.8)',
+                        'rgba(255, 100, 150, 0.8)'
+                    ],
+                    borderRadius: 8,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: 'y',
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    },
+                    y: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
